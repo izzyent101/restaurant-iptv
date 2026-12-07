@@ -141,12 +141,9 @@ class PlaybackService : Service(), PlaybackCommands {
     }
 
     private fun buildPlayer() {
-        val httpFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent(USER_AGENT)
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(20_000)
-            .setKeepPostFor302Redirects(true)
+        val httpFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(
+            com.restaurant.iptv.data.net.ProviderHttp.client
+        ).setUserAgent(USER_AGENT)
 
         // Generous buffers favour stability over latency for unattended TV.
         // Compat: smaller buffers to reduce memory pressure on low-RAM panels.

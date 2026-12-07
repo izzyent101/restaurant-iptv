@@ -28,7 +28,8 @@ class Repository(context: Context) {
     private val prefs = Prefs(context)
     private val json = Json { ignoreUnknownKeys = true }
 
-    private val http = HttpClient(CIO) {
+    private val http = HttpClient(io.ktor.client.engine.okhttp.OkHttp) {
+        engine { preconfigured = com.restaurant.iptv.data.net.ProviderHttp.client }
         install(io.ktor.client.plugins.compression.ContentEncoding) { gzip(); deflate() }
         install(HttpTimeout) {
             requestTimeoutMillis = 30_000
@@ -95,7 +96,8 @@ class Repository(context: Context) {
             dao.updateProviderStatus(providerId, channels.size, expiresAt, maxConn, now(), null)
             RefreshResult(true, channels.size, null)
         } catch (t: Throwable) {
-            val msg = t.message ?: t.javaClass.simpleName
+            val msg = t.message?.replace(Regex("https?://[^\\s\\]]+"), "[request URL hidden]")
+                ?: t.javaClass.simpleName
             dao.updateProviderStatus(providerId, 0, p.expiresAt, p.maxConnections, now(), msg)
             RefreshResult(false, 0, msg)
         }

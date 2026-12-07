@@ -20,22 +20,19 @@ object EpgFetcher {
     private const val TAG = "EpgFetcher"
 
     suspend fun fetch(url: String): Map<String, List<Programme>> = withContext(Dispatchers.IO) {
-        val conn = (URL(url.trim()).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 15000
-            readTimeout = 60000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "MarhabaIPTV")
-        }
+        val request = okhttp3.Request.Builder().url(url.trim())
+            .header("User-Agent", "MarhabaIPTV").build()
         try {
-            maybeGunzip(PushbackInputStream(conn.inputStream, 2)).use { stream ->
-                parse(stream)
-            }
+            com.restaurant.iptv.data.net.ProviderHttp.client.newBuilder()
+                .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS).build()
+                .newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@withContext emptyMap()
+                    val body = response.body ?: return@withContext emptyMap()
+                    maybeGunzip(PushbackInputStream(body.byteStream(), 2)).use { stream -> parse(stream) }
+                }
         } catch (t: Throwable) {
-            Log.e(TAG, "EPG fetch/parse failed", t)
+            Log.e(TAG, "EPG fetch/parse failed: ${t.javaClass.simpleName}")
             emptyMap()
-        } finally {
-            conn.disconnect()
         }
     }
 

@@ -102,6 +102,9 @@ dependencies {
     implementation("io.ktor:ktor-client-core:$ktor")
     implementation("io.ktor:ktor-client-cio:$ktor")
     implementation("io.ktor:ktor-client-encoding:$ktor")
+    implementation("io.ktor:ktor-client-okhttp:$ktor")
+    implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0")
+    implementation("androidx.media3:media3-datasource-okhttp:$media3")
     testImplementation("io.ktor:ktor-client-mock:$ktor")
 
     // --- Persistence (Apache-2.0) ---
