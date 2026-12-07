@@ -29,6 +29,7 @@ class Repository(context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
 
     private val http = HttpClient(CIO) {
+        install(io.ktor.client.plugins.compression.ContentEncoding) { gzip(); deflate() }
         install(HttpTimeout) {
             requestTimeoutMillis = 30_000
             connectTimeoutMillis = 15_000

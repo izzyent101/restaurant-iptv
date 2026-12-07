@@ -4,6 +4,8 @@ import com.restaurant.iptv.data.entity.ChannelEntity
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.http.HttpHeaders
 import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -43,12 +45,28 @@ class XtreamClient(
 
     private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
 
+    private suspend fun readJson(url: String): JsonElement {
+        val response = http.get(url) {
+            header(HttpHeaders.Accept, "application/json")
+            header(HttpHeaders.UserAgent, "RestaurantIPTV/1.0 (Android)")
+        }
+        val status = response.status.value
+        // Never include the request URL or response body: both may contain credentials.
+        if (status !in 200..299) {
+            throw IllegalStateException("Xtream server returned HTTP $status during login/channel refresh")
+        }
+        val text = response.bodyAsText().trim().removePrefix("\uFEFF")
+        if (text.isBlank()) throw IllegalStateException("Xtream server returned an empty response (HTTP $status)")
+        return runCatching { json.parseToJsonElement(text) }.getOrElse {
+            throw IllegalStateException("Xtream server returned non-JSON content (HTTP $status)")
+        }
+    }
+
     /** Authenticate and read account info (expiry, connection limit). */
     suspend fun authenticate(server: String, user: String, pass: String): Account {
-        val text = http.get(api(server, user, pass)).bodyAsText()
-        val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
-            ?: return Account(false, null, null, "Invalid server response")
-        val userInfo = root["user_info"]?.jsonObject
+        val root = readJson(api(server, user, pass)) as? JsonObject
+            ?: return Account(false, null, null, "Xtream login response is not a JSON object")
+        val userInfo = root["user_info"] as? JsonObject
         val auth = userInfo?.get("auth")?.jsonPrimitive?.intOrNull ?: 0
         val status = userInfo?.get("status")?.jsonPrimitive?.contentOrNull
         val exp = userInfo?.get("exp_date")?.jsonPrimitive?.longOrNull
@@ -61,8 +79,8 @@ class XtreamClient(
     suspend fun fetchLiveChannels(providerId: Long, server: String, user: String, pass: String): List<ChannelEntity> {
         val b = base(server)
         val categories = fetchCategoryMap(server, user, pass)
-        val streamsText = http.get(api(server, user, pass, "get_live_streams")).bodyAsText()
-        val arr: JsonArray = runCatching { json.parseToJsonElement(streamsText).jsonArray }.getOrElse { JsonArray(emptyList()) }
+        val arr = readJson(api(server, user, pass, "get_live_streams")) as? JsonArray
+            ?: throw IllegalStateException("Xtream channels response is not a JSON array; existing channels retained")
 
         val out = ArrayList<ChannelEntity>(arr.size)
         var sort = 0
@@ -95,8 +113,8 @@ class XtreamClient(
     }
 
     private suspend fun fetchCategoryMap(server: String, user: String, pass: String): Map<String, String> {
-        val text = http.get(api(server, user, pass, "get_live_categories")).bodyAsText()
-        val arr = runCatching { json.parseToJsonElement(text).jsonArray }.getOrElse { return emptyMap() }
+        val arr = readJson(api(server, user, pass, "get_live_categories")) as? JsonArray
+            ?: throw IllegalStateException("Xtream categories response is not a JSON array; existing channels retained")
         val map = HashMap<String, String>()
         for (el in arr) {
             val o = el as? JsonObject ?: continue

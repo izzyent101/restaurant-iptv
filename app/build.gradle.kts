@@ -101,6 +101,8 @@ dependencies {
     implementation("io.ktor:ktor-serialization-kotlinx-json:$ktor")
     implementation("io.ktor:ktor-client-core:$ktor")
     implementation("io.ktor:ktor-client-cio:$ktor")
+    implementation("io.ktor:ktor-client-encoding:$ktor")
+    testImplementation("io.ktor:ktor-client-mock:$ktor")
 
     // --- Persistence (Apache-2.0) ---
     implementation("androidx.room:room-runtime:$room")
